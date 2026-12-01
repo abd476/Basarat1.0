@@ -17,6 +17,7 @@ import androidx.navigation.fragment.findNavController
 import com.fyp.basarattradeinvest.R
 import com.fyp.basarattradeinvest.databinding.FragmentSmartSelectionBinding
 import com.fyp.basarattradeinvest.domain.model.market.CandleEntry
+import com.fyp.basarattradeinvest.domain.model.market.lastRangedIndex
 import com.fyp.basarattradeinvest.domain.model.recommendations.RecommendationSignal
 import com.fyp.basarattradeinvest.domain.model.recommendations.StockRecommendation
 import com.github.mikephil.charting.charts.CandleStickChart
@@ -256,6 +257,12 @@ class SmartSelectionFragment : Fragment() {
             return
         }
 
+        val lastRanged = candles.lastRangedIndex()
+        if (lastRanged < 0) {
+            clearChart(getString(R.string.smart_selection_chart_flat))
+            return
+        }
+
         val positiveColor = ContextCompat.getColor(requireContext(), R.color.color_positive)
         val negativeColor = ContextCompat.getColor(requireContext(), R.color.color_negative)
         val entries = candles.mapIndexed { index, candle ->
@@ -333,8 +340,9 @@ class SmartSelectionFragment : Fragment() {
             ))
         }
 
-        chart.setVisibleXRangeMaximum(minOf(30f, entries.size.toFloat().coerceAtLeast(5f)))
-        chart.moveViewToX(entries.size.toFloat())
+        val visibleRange = minOf(30f, entries.size.toFloat().coerceAtLeast(5f))
+        chart.setVisibleXRangeMaximum(visibleRange)
+        chart.moveViewToX((lastRanged + 1f - visibleRange).coerceAtLeast(0f))
         chart.notifyDataSetChanged()
         chart.invalidate()
     }
@@ -377,8 +385,11 @@ class SmartSelectionFragment : Fragment() {
             enableDashedLine(6f, 4f, 0f)
         }
 
-    private fun clearChart() {
+    private fun clearChart(
+        message: String = getString(R.string.smart_selection_chart_unavailable)
+    ) {
         priceChart?.apply {
+            setNoDataText(message)
             data = null
             axisRight.removeAllLimitLines()
             invalidate()
