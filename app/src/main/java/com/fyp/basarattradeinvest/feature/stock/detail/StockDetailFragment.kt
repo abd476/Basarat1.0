@@ -20,6 +20,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.fyp.basarattradeinvest.R
 import com.fyp.basarattradeinvest.databinding.FragmentStockDetailBinding
 import com.fyp.basarattradeinvest.domain.model.market.CandleEntry
+import com.fyp.basarattradeinvest.domain.model.market.lastRangedIndex
 import com.fyp.basarattradeinvest.domain.model.news.NewsArticle
 import com.fyp.basarattradeinvest.domain.model.stock.StockDetail
 import com.fyp.basarattradeinvest.domain.model.stock.StockTrade
@@ -409,33 +410,43 @@ class StockDetailFragment : Fragment() {
         val positiveColor = ContextCompat.getColor(requireContext(), R.color.color_positive)
         val negativeColor = ContextCompat.getColor(requireContext(), R.color.color_negative)
 
-        // Candlestick entries
-        val candleEntries = candles.mapIndexed { index, candle ->
-            com.github.mikephil.charting.data.CandleEntry(
-                index.toFloat(),
-                candle.high,
-                candle.low,
-                candle.open,
-                candle.close
-            )
-        }
+        val visibleRange = if (candles.size > 25) 25f else candles.size.toFloat().coerceAtLeast(5f)
+        val lastRanged = candles.lastRangedIndex()
 
-        val candleDataSet = CandleDataSet(candleEntries, "OHLC").apply {
-            setDrawValues(false)
-            shadowColorSameAsCandle = true
-            increasingColor = positiveColor
-            increasingPaintStyle = Paint.Style.FILL
-            decreasingColor = negativeColor
-            decreasingPaintStyle = Paint.Style.FILL
-            neutralColor = Color.GRAY
-            shadowWidth = 1.0f
-        }
+        if (lastRanged < 0) {
+            val symbolLabel = if (currentSymbol.isNotEmpty()) currentSymbol else "this stock"
+            chart.setNoDataText(getString(R.string.chart_candles_flat, symbolLabel))
+            chart.data = null
+            chart.invalidate()
+        } else {
+            // Candlestick entries
+            val candleEntries = candles.mapIndexed { index, candle ->
+                com.github.mikephil.charting.data.CandleEntry(
+                    index.toFloat(),
+                    candle.high,
+                    candle.low,
+                    candle.open,
+                    candle.close
+                )
+            }
 
-        chart.data = CandleData(candleDataSet)
-        val visibleRange = if (candleEntries.size > 25) 25f else candleEntries.size.toFloat().coerceAtLeast(5f)
-        chart.setVisibleXRangeMaximum(visibleRange)
-        chart.moveViewToX(candleEntries.size.toFloat())
-        chart.invalidate()
+            val candleDataSet = CandleDataSet(candleEntries, "OHLC").apply {
+                setDrawValues(false)
+                shadowColorSameAsCandle = true
+                increasingColor = positiveColor
+                increasingPaintStyle = Paint.Style.FILL
+                decreasingColor = negativeColor
+                decreasingPaintStyle = Paint.Style.FILL
+                neutralColor = Color.GRAY
+                shadowWidth = 1.0f
+            }
+
+            chart.data = CandleData(candleDataSet)
+            chart.setVisibleXRangeMaximum(visibleRange)
+            chart.moveViewToX((lastRanged + 1f - visibleRange).coerceAtLeast(0f))
+            chart.notifyDataSetChanged()
+            chart.invalidate()
+        }
 
         // Volume bar chart
         val barEntries = candles.mapIndexed { index, candle ->
@@ -455,7 +466,10 @@ class StockDetailFragment : Fragment() {
             barWidth = 0.8f
         }
         volChart.setVisibleXRangeMaximum(visibleRange)
-        volChart.moveViewToX(barEntries.size.toFloat())
+        volChart.moveViewToX(
+            ((if (lastRanged >= 0) lastRanged else barEntries.lastIndex) + 1f - visibleRange)
+                .coerceAtLeast(0f)
+        )
         volChart.invalidate()
     }
 
