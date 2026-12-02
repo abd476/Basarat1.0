@@ -26,6 +26,8 @@ import com.fyp.basarattradeinvest.domain.usecase.auth.ResetPasswordUseCase
 import com.fyp.basarattradeinvest.domain.usecase.auth.SignUpUseCase
 import com.fyp.basarattradeinvest.domain.usecase.auth.VerifyEmailUseCase
 import com.fyp.basarattradeinvest.domain.usecase.auth.VerifyResetCodeUseCase
+import com.fyp.basarattradeinvest.feature.auth.AuthUiState
+import com.fyp.basarattradeinvest.feature.auth.SignUpViewModel
 import kotlinx.coroutines.runBlocking
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
@@ -304,6 +306,18 @@ class AuthModuleUnitTest {
         assertTrue(result.isFailure)
         // Guarded before the network call, so the endpoint was never touched.
         assertNull(fakeApiService.lastGoogleIdToken)
+    }
+
+    @Test
+    fun testSignUpRejectsNameWithoutLetters() {
+        val viewModel = SignUpViewModel(authRepository)
+
+        listOf("12345", "@@@@", "1 2 3").forEach { name ->
+            viewModel.signUp(name, "test@example.com", "Pass12345!", "Pass12345!")
+            val state = viewModel.uiState.value
+            assertTrue("Name \"$name\" should be rejected", state is AuthUiState.Error)
+            assertEquals("Name must contain at least 2 letters", (state as AuthUiState.Error).message)
+        }
     }
 
     @Test

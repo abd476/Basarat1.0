@@ -28,6 +28,10 @@ class SignUpViewModel(
             _uiState.value = AuthUiState.Error("Please enter your name")
             return
         }
+        if (trimmedName.count { it.isLetter() } < 2) {
+            _uiState.value = AuthUiState.Error("Name must contain at least 2 letters")
+            return
+        }
         if (trimmedEmail.isBlank()) {
             _uiState.value = AuthUiState.Error("Please enter your email")
             return
