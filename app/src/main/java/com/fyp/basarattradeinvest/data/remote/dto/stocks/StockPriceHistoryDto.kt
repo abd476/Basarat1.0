@@ -10,9 +10,11 @@ data class PriceHistoryResponseDto(
 
 data class PriceBarDto(
     @SerializedName("date") val date: String? = null,
-    @SerializedName("open") val open: Double = 0.0,
-    @SerializedName("high") val high: Double = 0.0,
-    @SerializedName("low") val low: Double = 0.0,
-    @SerializedName("close") val close: Double = 0.0,
+    // Nullable so an absent or null field cannot land on a non-null default: Gson bypasses Kotlin
+    // defaults for explicit nulls, which would throw on unbox at the chart boundary.
+    @SerializedName("open") val open: Double? = null,
+    @SerializedName("high") val high: Double? = null,
+    @SerializedName("low") val low: Double? = null,
+    @SerializedName("close") val close: Double? = null,
     @SerializedName("volume") val volume: Long = 0L
 )

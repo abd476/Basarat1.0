@@ -197,23 +197,6 @@ class StockRepositoryImpl(
         }
     }
 
-    override suspend fun getChartData(symbol: String, timeframe: String): Result<List<CandleEntry>> = withContext(Dispatchers.IO) {
-        val stock = stockDatabase[symbol.uppercase()]
-        val basePrice = stock?.price?.toFloat() ?: 100f
-
-        val count = when (timeframe) {
-            "1D" -> 78
-            "Daily" -> 90
-            "Weekly", "1W" -> 104
-            "1M" -> 60
-            "1Y" -> 120
-            else -> 90
-        }
-
-        val candles = generateMockCandles(basePrice, count, timeframe)
-        Result.success(candles)
-    }
-
     override suspend fun getRecentTrades(symbol: String): Result<List<StockTrade>> = withContext(Dispatchers.IO) {
         val stock = stockDatabase[symbol.uppercase()]
         val basePrice = stock?.price ?: 100.0
@@ -228,45 +211,6 @@ class StockRepositoryImpl(
             )
         }
         Result.success(trades)
-    }
-
-    private fun generateMockCandles(basePrice: Float, count: Int, timeframe: String): List<CandleEntry> {
-        val candles = mutableListOf<CandleEntry>()
-        var currentPrice = basePrice * 1.4f
-        val now = System.currentTimeMillis()
-
-        val intervalMs = when (timeframe) {
-            "1D" -> 5 * 60 * 1000L
-            "Daily" -> 24 * 60 * 60 * 1000L
-            "Weekly", "1W" -> 7 * 24 * 60 * 60 * 1000L
-            "1M" -> 30L * 24 * 60 * 60 * 1000L
-            "1Y" -> 365L * 24 * 60 * 60 * 1000L
-            else -> 24 * 60 * 60 * 1000L
-        }
-
-        for (i in count downTo 1) {
-            val timestamp = now - (i * intervalMs)
-            val volatility = currentPrice * 0.035f
-            val change = (Random.nextFloat() - 0.52f) * volatility
-            val open = currentPrice
-            val close = (currentPrice + change).coerceAtLeast(basePrice * 0.3f)
-            val high = maxOf(open, close) + Random.nextFloat() * volatility * 0.5f
-            val low = minOf(open, close) - Random.nextFloat() * volatility * 0.5f
-            val vol = Random.nextLong(200000, 6000000)
-
-            candles.add(
-                CandleEntry(
-                    timestamp = timestamp,
-                    open = open,
-                    high = high,
-                    low = low.coerceAtLeast(basePrice * 0.25f),
-                    close = close,
-                    volume = vol
-                )
-            )
-            currentPrice = close
-        }
-        return candles
     }
 
     override suspend fun getStockAnalysis(symbol: String): Result<StockAnalysis> = withContext(Dispatchers.IO) {

@@ -18,6 +18,8 @@ import androidx.navigation.fragment.findNavController
 import com.fyp.basarattradeinvest.R
 import com.fyp.basarattradeinvest.databinding.FragmentChartFullscreenBinding
 import com.fyp.basarattradeinvest.domain.model.market.CandleEntry
+import com.fyp.basarattradeinvest.domain.model.market.drawableIndices
+import com.fyp.basarattradeinvest.domain.model.market.hasRange
 import com.fyp.basarattradeinvest.domain.model.stock.StockDetail
 import com.github.mikephil.charting.charts.BarChart
 import com.github.mikephil.charting.charts.CandleStickChart
@@ -281,7 +283,9 @@ class ChartFullscreenFragment : Fragment() {
                             val showVolume = state.activeIndicators.contains("VOL")
                             binding.volumeContainer.visibility = if (showVolume) View.VISIBLE else View.GONE
 
-                            val latestCandle = state.candles.lastOrNull()
+                            // The newest bar is often the live session with no published range; its
+                            // banner would then read "O: 0.00". Show the newest bar that has prices.
+                            val latestCandle = state.candles.lastOrNull { it.hasRange }
                             if (latestCandle != null && latestCandle != lastBoundOhlcCandle) {
                                 updateOhlcBanner(latestCandle)
                                 lastBoundOhlcCandle = latestCandle
@@ -345,7 +349,12 @@ class ChartFullscreenFragment : Fragment() {
         val positiveColor = ContextCompat.getColor(requireContext(), R.color.color_positive)
         val negativeColor = ContextCompat.getColor(requireContext(), R.color.color_negative)
 
-        val candleEntries = candles.mapIndexed { index, candle ->
+        val drawable = candles.drawableIndices()
+        // Non-positive OHLC means the feed never published that session's range; plotting it from 0
+        // would draw an oversized candle and pin the y-axis floor at zero. Index is preserved so the
+        // volume sub-chart below stays date-aligned.
+        val candleEntries = drawable.map { index ->
+            val candle = candles[index]
             com.github.mikephil.charting.data.CandleEntry(
                 index.toFloat(),
                 candle.high,
@@ -368,9 +377,15 @@ class ChartFullscreenFragment : Fragment() {
             highLightColor = ContextCompat.getColor(requireContext(), R.color.color_ai_blue)
         }
 
-        chart.data = CandleData(dataSet)
-        chart.setVisibleXRangeMaximum(60f)
-        chart.moveViewToX(candleEntries.size.toFloat())
+        if (candleEntries.isEmpty()) {
+            chart.setNoDataText(getString(R.string.chart_candles_flat, symbol))
+            chart.data = null
+        } else {
+            chart.data = CandleData(dataSet)
+            chart.setVisibleXRangeMaximum(60f)
+            chart.moveViewToX((drawable.last() + 1f - 60f).coerceAtLeast(0f))
+            chart.notifyDataSetChanged()
+        }
         chart.invalidate()
 
         // Volume sub-chart
@@ -378,8 +393,14 @@ class ChartFullscreenFragment : Fragment() {
         val barEntries = candles.mapIndexed { index, candle ->
             BarEntry(index.toFloat(), candle.volume.toFloat())
         }
+        val neutralVolumeColor = ContextCompat.getColor(requireContext(), R.color.color_text_tertiary)
         val barColors = candles.map { candle ->
-            if (candle.close >= candle.open) positiveColor else negativeColor
+            when {
+                // Without a published open the session's direction is unknown, not "up".
+                !candle.hasRange -> neutralVolumeColor
+                candle.close >= candle.open -> positiveColor
+                else -> negativeColor
+            }
         }
 
         val barDataSet = BarDataSet(barEntries, "Volume").apply {
@@ -416,10 +437,11 @@ class ChartFullscreenFragment : Fragment() {
 
     private fun addTrendlineAnnotation() {
         val chart = candleChart ?: return
-        if (cachedCandles.size < 2) return
+        val ranged = cachedCandles.filter { it.hasRange }
+        if (ranged.size < 2) return
 
-        val last = cachedCandles.last()
-        val prev = cachedCandles[cachedCandles.size - 2]
+        val last = ranged.last()
+        val prev = ranged[ranged.size - 2]
         val avg = ((last.high + prev.low) / 2f)
 
         val limitLine = LimitLine(avg, "Trend: %.2f".format(Locale.US, avg)).apply {

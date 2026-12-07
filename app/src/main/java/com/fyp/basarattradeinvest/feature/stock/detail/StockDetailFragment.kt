@@ -20,6 +20,8 @@ import androidx.recyclerview.widget.RecyclerView
 import com.fyp.basarattradeinvest.R
 import com.fyp.basarattradeinvest.databinding.FragmentStockDetailBinding
 import com.fyp.basarattradeinvest.domain.model.market.CandleEntry
+import com.fyp.basarattradeinvest.domain.model.market.drawableIndices
+import com.fyp.basarattradeinvest.domain.model.market.hasRange
 import com.fyp.basarattradeinvest.domain.model.market.lastRangedIndex
 import com.fyp.basarattradeinvest.domain.model.news.NewsArticle
 import com.fyp.basarattradeinvest.domain.model.stock.StockDetail
@@ -419,8 +421,10 @@ class StockDetailFragment : Fragment() {
             chart.data = null
             chart.invalidate()
         } else {
-            // Candlestick entries
-            val candleEntries = candles.mapIndexed { index, candle ->
+            // Bars with non-positive OHLC are skipped: a 0 low draws the body from the axis floor to
+            // the close and pins the auto-scaled minimum at 0. Index is kept, so volume stays aligned.
+            val candleEntries = candles.drawableIndices().map { index ->
+                val candle = candles[index]
                 com.github.mikephil.charting.data.CandleEntry(
                     index.toFloat(),
                     candle.high,
@@ -453,8 +457,14 @@ class StockDetailFragment : Fragment() {
             BarEntry(index.toFloat(), candle.volume.toFloat())
         }
 
+        val neutralVolumeColor = ContextCompat.getColor(requireContext(), R.color.color_text_tertiary)
         val barColors = candles.map { candle ->
-            if (candle.close >= candle.open) positiveColor else negativeColor
+            when {
+                // Without a published open the session's direction is unknown, not "up".
+                !candle.hasRange -> neutralVolumeColor
+                candle.close >= candle.open -> positiveColor
+                else -> negativeColor
+            }
         }
 
         val barDataSet = BarDataSet(barEntries, "Volume").apply {

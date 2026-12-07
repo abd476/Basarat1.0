@@ -89,10 +89,10 @@ object StocksDtoMapper {
             }
             CandleEntry(
                 timestamp = timestamp,
-                open = bar.open.toFloat(),
-                high = bar.high.toFloat(),
-                low = bar.low.toFloat(),
-                close = bar.close.toFloat(),
+                open = bar.open?.toFloat() ?: 0f,
+                high = bar.high?.toFloat() ?: 0f,
+                low = bar.low?.toFloat() ?: 0f,
+                close = bar.close?.toFloat() ?: 0f,
                 volume = bar.volume
             )
         }
