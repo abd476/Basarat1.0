@@ -10,7 +10,6 @@ import com.fyp.basarattradeinvest.domain.model.stock.StockTrade
 
 interface StockRepository {
     suspend fun getStockDetail(symbol: String): Result<StockDetail>
-    suspend fun getChartData(symbol: String, timeframe: String): Result<List<CandleEntry>>
     suspend fun getRecentTrades(symbol: String): Result<List<StockTrade>>
     suspend fun getStockAnalysis(symbol: String): Result<StockAnalysis>
 

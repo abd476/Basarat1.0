@@ -17,6 +17,7 @@ import androidx.navigation.fragment.findNavController
 import com.fyp.basarattradeinvest.R
 import com.fyp.basarattradeinvest.databinding.FragmentSmartSelectionBinding
 import com.fyp.basarattradeinvest.domain.model.market.CandleEntry
+import com.fyp.basarattradeinvest.domain.model.market.drawableIndices
 import com.fyp.basarattradeinvest.domain.model.market.lastRangedIndex
 import com.fyp.basarattradeinvest.domain.model.recommendations.RecommendationSignal
 import com.fyp.basarattradeinvest.domain.model.recommendations.StockRecommendation
@@ -265,7 +266,12 @@ class SmartSelectionFragment : Fragment() {
 
         val positiveColor = ContextCompat.getColor(requireContext(), R.color.color_positive)
         val negativeColor = ContextCompat.getColor(requireContext(), R.color.color_negative)
-        val entries = candles.mapIndexed { index, candle ->
+        val drawable = candles.drawableIndices()
+        // A bar with open/high/low = 0 is the feed's "range never fetched", not a price. Plotting it
+        // would draw a body from the axis floor to the close on every symbol - the same fake candle
+        // on every stock. Original indices are kept so the x-axis labels stay aligned.
+        val entries = drawable.map { index ->
+            val candle = candles[index]
             ChartCandleEntry(
                 index.toFloat(),
                 candle.high,
@@ -293,7 +299,10 @@ class SmartSelectionFragment : Fragment() {
         val axis = chart.axisRight
         axis.removeAllLimitLines()
         val allLevels = buildList {
-            candles.forEach { add(it.high.toDouble()); add(it.low.toDouble()) }
+            drawable.forEach { index ->
+                add(candles[index].high.toDouble())
+                add(candles[index].low.toDouble())
+            }
             currentPrice?.takeIf { it > 0.0 }?.let { add(it) }
             targetPrice?.takeIf { it > 0.0 }?.let { add(it) }
             stopLoss?.takeIf { it > 0.0 }?.let { add(it) }

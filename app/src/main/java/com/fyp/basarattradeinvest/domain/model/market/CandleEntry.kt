@@ -10,12 +10,17 @@ data class CandleEntry(
 )
 
 /**
- * A flat bar (open == high == low == close) renders as a zero-height body with a zero-length
- * wick, so it is invisible on screen. PSX quotes report this whenever the session's OHLC is
- * not published, and the backend stores it as-is.
+ * A bar is only drawable when its OHLC are real prices.
+ *
+ * Two upstream shapes make a candle lie about the market:
+ * - `open == high == low == close`, which PSX reports while a session's range is unpublished and
+ *   which renders as an invisible zero-height body.
+ * - `open == high == low == 0` with a real close, which the backend's live-session blend appends for
+ *   bars whose OHLC was never fetched. That body spans 0 to close, so it draws as an oversized
+ *   candle and pulls an auto-scaled y-axis floor down to zero.
  */
 val CandleEntry.hasRange: Boolean
-    get() = high > low || open != close
+    get() = open > 0f && high > 0f && low > 0f && close > 0f && (high > low || open != close)
 
 /** Index of the newest bar that can actually be drawn as a candle, or -1 if none can. */
 fun List<CandleEntry>.lastRangedIndex(): Int {
@@ -24,3 +29,11 @@ fun List<CandleEntry>.lastRangedIndex(): Int {
     }
     return -1
 }
+
+/**
+ * Indices of the drawable bars, in order. Keeping the original index preserves alignment with the
+ * volume sub-chart and the x-axis labels; a rejected bar simply leaves a gap.
+ */
+fun List<CandleEntry>.drawableIndices(): List<Int> =
+    indices.filter { this[it].hasRange }
+

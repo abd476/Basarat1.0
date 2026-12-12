@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.fyp.basarattradeinvest.data.repository.RecommendationsRepositoryImpl
 import com.fyp.basarattradeinvest.data.repository.StockRepositoryImpl
 import com.fyp.basarattradeinvest.domain.model.market.CandleEntry
+import com.fyp.basarattradeinvest.domain.model.market.hasRange
 import com.fyp.basarattradeinvest.domain.model.recommendations.StockRecommendation
 import com.fyp.basarattradeinvest.domain.repository.RecommendationsRepository
 import com.fyp.basarattradeinvest.domain.repository.StockRepository
@@ -153,7 +154,10 @@ class SmartSelectionViewModel(
     private fun buildBreakout(candles: List<CandleEntry>): BreakoutLevels? {
         if (candles.size < MIN_BREAKOUT_BARS) return null
         val last = candles.last()
-        val prior = candles.dropLast(1)
+        // The feed's newest bars can carry open/high/low = 0 while the session's range is unpublished.
+        // Those are not price levels, so they must not set the resistance/support box.
+        val prior = candles.dropLast(1).filter { it.hasRange }
+        if (prior.isEmpty()) return null
         val resistance = prior.maxOf { it.high.toDouble() }
         val support = prior.minOf { it.low.toDouble() }
         val lastClose = last.close.toDouble()

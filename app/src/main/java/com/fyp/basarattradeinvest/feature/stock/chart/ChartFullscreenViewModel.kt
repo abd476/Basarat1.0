@@ -50,7 +50,7 @@ class ChartFullscreenViewModel(
             _uiState.value = ChartFullscreenUiState.Loading
 
             val detailResult = repository.getStockDetail(currentSymbol)
-            val chartResult = repository.getChartData(currentSymbol, currentTimeframe)
+            val chartResult = repository.getPriceHistory(currentSymbol, currentTimeframe)
 
             if (detailResult.isSuccess && chartResult.isSuccess) {
                 val detail = detailResult.getOrThrow()
